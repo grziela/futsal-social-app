@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+const store = new Map();
+globalThis.localStorage = { getItem:k=>store.has(k)?store.get(k):null, setItem:(k,v)=>store.set(k,String(v)), removeItem:k=>store.delete(k) };
+const { loadDatabase, saveDatabase, importDatabase, exportDatabase, validateBackup } = await import('../src/storage.js');
+let db=loadDatabase(); assert.equal(db.athletes.length,0); assert.equal(db.attendance.length,0);
+db.athletes.push({id:'a1',name:'Atleta Teste',gender:'Feminino',category:'Sub-10'}); db=saveDatabase(db); assert.equal(loadDatabase().athletes[0].name,'Atleta Teste');
+db.attendance.push({id:'r1',date:'2026-12-01',category:'Sub-10 Feminino',marks:[{id:'a1',status:'Presente'}]}); db=saveDatabase(db);
+const backup=exportDatabase(db); assert.equal(validateBackup(backup),true);
+const imported=importDatabase(backup); assert.equal(imported.attendance.length,1); assert.equal(imported.attendance[0].marks[0].status,'Presente');
+assert.throws(()=>validateBackup({athletes:[]}),/atletas e frequências/);
+assert.throws(()=>validateBackup({athletes:[{id:'x',name:'',gender:'Feminino',category:'Sub-10'}],attendance:[]}),/inválido/);
+assert.throws(()=>validateBackup({athletes:[{id:'x',name:'Teste',gender:'Feminino',category:'Sub-10'}],attendance:[{date:'2026-12-01',category:'Sub-10 Feminino',marks:[{id:'missing',status:'Presente'}]}]}),/inexistentes/);
+store.set('futsal_social_app_v2','{broken'); store.delete('futsal_social_v1'); const oldError=console.error; console.error=()=>{}; assert.equal(loadDatabase().athletes.length,0); console.error=oldError;
+store.delete('futsal_social_app_v2'); store.set('futsal_social_v1',JSON.stringify({athletes:[{id:'legacy',name:'Legado',gender:'Masculino',category:'Sub-12'}],attendance:[]}));
+const migrated=loadDatabase(); assert.equal(migrated.athletes[0].status,'Ativo'); assert.ok(store.has('futsal_social_app_v2'));
+console.log('Storage tests passed: initialization, persistence, export/import, validation, malformed data recovery, legacy migration.');
